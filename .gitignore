@@ -1,0 +1,14 @@
+/target/
+**/*.rs.bk
+/dist/
+bin/
+obj/
+*.db
+.env
+.claude/
+CLAUDE.md
+AGENTS.md
+.iway/
+*.skill
+skills/
+.cursor/
