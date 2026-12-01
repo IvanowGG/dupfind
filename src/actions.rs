@@ -142,11 +142,13 @@ pub fn hardlink_all(
 }
 
 /// Asks, group by group, which file to keep and deletes the others.
+/// With `echo`, answers read from a non-terminal input are repeated in the output.
 pub fn delete_interactive(
     groups: &[DupGroup],
     keep: Keep,
     apply: bool,
     input: &mut dyn BufRead,
+    echo: bool,
     out: &mut dyn Write,
 ) -> Result<ActionSummary> {
     let mut summary = ActionSummary {
@@ -178,6 +180,9 @@ pub fn delete_interactive(
             if input.read_line(&mut line)? == 0 {
                 writeln!(out)?;
                 break 'groups; // end of input: stop safely
+            }
+            if echo {
+                writeln!(out, "{}", line.trim_end().cyan())?;
             }
             match line.trim() {
                 "" => break default,
@@ -262,7 +267,8 @@ mod tests {
         let (dir, groups) = setup();
         let mut input = "2\n".as_bytes();
         let mut out = Vec::new();
-        let s = delete_interactive(&groups, Keep::First, false, &mut input, &mut out).unwrap();
+        let s =
+            delete_interactive(&groups, Keep::First, false, &mut input, false, &mut out).unwrap();
         assert_eq!(s.files, 2);
         assert!(!s.applied);
         assert!(dir.path().join("a.txt").exists());
@@ -274,7 +280,8 @@ mod tests {
         let (dir, groups) = setup();
         let mut input = "x\n2\n".as_bytes();
         let mut out = Vec::new();
-        let s = delete_interactive(&groups, Keep::First, true, &mut input, &mut out).unwrap();
+        let s =
+            delete_interactive(&groups, Keep::First, true, &mut input, false, &mut out).unwrap();
         assert_eq!(s.files, 2);
         assert_eq!(s.bytes, 34);
         assert!(!dir.path().join("a.txt").exists());
@@ -295,6 +302,7 @@ mod tests {
             Keep::First,
             true,
             &mut "s\n".as_bytes(),
+            false,
             &mut Vec::new(),
         )
         .unwrap();
@@ -304,6 +312,7 @@ mod tests {
             Keep::First,
             true,
             &mut "".as_bytes(),
+            false,
             &mut Vec::new(),
         )
         .unwrap();
@@ -320,6 +329,7 @@ mod tests {
             Keep::First,
             true,
             &mut "\n".as_bytes(),
+            false,
             &mut Vec::new(),
         )
         .unwrap();

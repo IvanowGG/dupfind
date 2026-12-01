@@ -161,17 +161,21 @@ pub fn run(cli: Cli) -> Result<i32> {
             writeln!(
                 out,
                 "{}",
-                "Dry run: showing what would happen. Add --apply to make changes.\n"
+                "Dry run: showing what would happen. Add --apply to make changes."
                     .yellow()
                     .bold()
             )?;
+            if cli.hardlink {
+                writeln!(out)?;
+            }
         }
         let action = if cli.hardlink {
             actions::hardlink_all(&groups, cli.keep, cli.apply, &mut out)?
         } else {
             let stdin = io::stdin();
             let mut input = stdin.lock();
-            actions::delete_interactive(&groups, cli.keep, cli.apply, &mut input, &mut out)?
+            let echo = !stdin.is_terminal();
+            actions::delete_interactive(&groups, cli.keep, cli.apply, &mut input, echo, &mut out)?
         };
         writeln!(out)?;
         report::print_summary(&mut out, &summary)?;
