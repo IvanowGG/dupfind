@@ -225,6 +225,16 @@ mod tests {
         assert_eq!(res.files.len(), 3);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn hard_links_are_counted_once() {
+        let dir = tree();
+        fs::hard_link(dir.path().join("big.bin"), dir.path().join("link.bin")).unwrap();
+        let res = scan(&[dir.path().to_path_buf()], &ScanOptions::default()).unwrap();
+        assert_eq!(res.files.len(), 3);
+        assert_eq!(res.hard_links, 1);
+    }
+
     #[test]
     fn missing_root_is_an_error() {
         let err = scan(&[PathBuf::from("does/not/exist")], &ScanOptions::default()).unwrap_err();
