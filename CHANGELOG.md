@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+### Added
+
+- Progress bar on stderr while hashing (files for the partial stage, bytes for full BLAKE3), hidden when
+  stderr is not a terminal or with `--no-progress`.
+
 ## [1.0.0] - 2026-12-01
 
 ### Added
@@ -20,5 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Filters: `--min-size`, `--max-size`, `--exclude` globs, `--hidden`, `--follow-links`.
 - Release binaries for Linux (gnu, musl), macOS (x86_64, arm64) and Windows.
 
-[Unreleased]: https://github.com/IvanowGG/dupfind/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/IvanowGG/dupfind/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/IvanowGG/dupfind/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/IvanowGG/dupfind/releases/tag/v1.0.0

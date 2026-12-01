@@ -17,7 +17,7 @@
 
 - **Three-stage pipeline** so most files are never read completely:
   1. group by size, 2. hash the first and last 16 KiB, 3. full **BLAKE3** hash only for files that still collide
-- **Parallel hashing** with [rayon](https://github.com/rayon-rs/rayon) (`-j N` to limit threads)
+- **Parallel hashing** with [rayon](https://github.com/rayon-rs/rayon) (`-j N` to limit threads) and a progress bar for big trees
 - **Groups sorted by wasted space** (or size, copy count, path) with human-readable sizes and a colored tree
 - **Safe by default**: every action is a dry run until you add `--apply`
   - `--delete-interactive` asks which copy to keep in each group and deletes the others
@@ -45,12 +45,12 @@ dupfind ~/Pictures ~/Backup --hardlink --apply
 extract it and put `dupfind` on your `PATH`:
 
 ```bash
-curl -LO https://github.com/IvanowGG/dupfind/releases/download/v1.0.0/dupfind-v1.0.0-x86_64-unknown-linux-musl.tar.gz
-tar xzf dupfind-v1.0.0-x86_64-unknown-linux-musl.tar.gz
-sudo mv dupfind-v1.0.0-x86_64-unknown-linux-musl/dupfind /usr/local/bin/
+curl -LO https://github.com/IvanowGG/dupfind/releases/download/v1.1.0/dupfind-v1.1.0-x86_64-unknown-linux-musl.tar.gz
+tar xzf dupfind-v1.1.0-x86_64-unknown-linux-musl.tar.gz
+sudo mv dupfind-v1.1.0-x86_64-unknown-linux-musl/dupfind /usr/local/bin/
 ```
 
-On Windows, unzip `dupfind-v1.0.0-x86_64-pc-windows-msvc.zip` and add the folder to `PATH`.
+On Windows, unzip `dupfind-v1.1.0-x86_64-pc-windows-msvc.zip` and add the folder to `PATH`.
 Each release also has a `SHA256SUMS.txt`.
 
 **With cargo** (Rust 1.88+):
@@ -117,6 +117,7 @@ Without `--apply` it only reports what it would delete.
 | `--apply` | off | Actually perform the action (otherwise a dry run) |
 | `-j, --threads <N>` | all cores | Hashing threads |
 | `--color <WHEN>` | `auto` | `auto`, `always`, `never` (`NO_COLOR` is respected) |
+| `--no-progress` | off | Hide the progress bar (it is never shown when stderr is not a terminal) |
 
 ## Screenshots
 
@@ -166,7 +167,6 @@ release binaries for five targets and attaches them to a GitHub Release.
 
 - [ ] Reflink (copy-on-write clone) action on Btrfs/XFS/APFS
 - [ ] Cache of hashes between runs
-- [ ] Progress bar for very large trees
 
 ## License
 
