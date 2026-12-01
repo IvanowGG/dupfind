@@ -1,15 +1,17 @@
 //! Command-line interface definition and the `run` entry point.
 
 use crate::actions::{self, Keep};
-use crate::dedupe::find_duplicates;
+use crate::dedupe::find_duplicates_with_progress;
 use crate::report::{self, SortKey, Summary};
 use crate::scan::{ScanOptions, scan};
 use crate::units::{human_size, parse_size, plural};
 use anyhow::{Context, Result};
 use clap::{Parser, ValueEnum};
 use colored::Colorize;
+use indicatif::{ProgressBar, ProgressStyle};
 use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
+use std::time::Duration;
 use std::time::Instant;
 
 const EXAMPLES: &str = "\
@@ -97,6 +99,10 @@ pub struct Cli {
     /// When to use colors
     #[arg(long, value_enum, default_value_t = ColorChoice::Auto)]
     pub color: ColorChoice,
+
+    /// Do not show the progress bar
+    #[arg(long)]
+    pub no_progress: bool,
 }
 
 fn parse_size_arg(s: &str) -> Result<u64, String> {
@@ -129,9 +135,28 @@ pub fn run(cli: Cli) -> Result<i32> {
         hidden: cli.hidden,
         follow_links: cli.follow_links,
     };
+    let show_progress = !cli.no_progress && !cli.json && io::stderr().is_terminal();
+    let pb = if show_progress {
+        let pb = ProgressBar::new_spinner();
+        pb.enable_steady_tick(Duration::from_millis(100));
+        pb.set_message("scanning files…");
+        pb
+    } else {
+        ProgressBar::hidden()
+    };
     let scanned = scan(&cli.paths, &opts)?;
+    if show_progress {
+        pb.set_style(
+            ProgressStyle::with_template(
+                "{spinner:.cyan} [{bar:30.cyan/blue}] {percent:>3}% {msg}",
+            )
+            .expect("valid template")
+            .progress_chars("━╸─"),
+        );
+    }
     let mut errors = scanned.errors;
-    let (mut groups, pipeline) = find_duplicates(scanned.files, &mut errors);
+    let (mut groups, pipeline) = find_duplicates_with_progress(scanned.files, &mut errors, &pb);
+    pb.finish_and_clear();
     report::sort_groups(&mut groups, cli.sort);
 
     let mut summary = Summary::from_groups(&groups);

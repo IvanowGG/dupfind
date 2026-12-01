@@ -1,6 +1,7 @@
 //! The duplicate detection pipeline: size -> partial hash -> full BLAKE3 hash.
 
 use crate::scan::FileEntry;
+use indicatif::{HumanBytes, ProgressBar};
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -82,6 +83,16 @@ pub fn find_duplicates(
     files: Vec<FileEntry>,
     errors: &mut Vec<String>,
 ) -> (Vec<DupGroup>, PipelineStats) {
+    find_duplicates_with_progress(files, errors, &ProgressBar::hidden())
+}
+
+/// Same as [`find_duplicates`], reporting progress on `pb`: files during the partial stage,
+/// bytes during the full-hash stage.
+pub fn find_duplicates_with_progress(
+    files: Vec<FileEntry>,
+    errors: &mut Vec<String>,
+    pb: &ProgressBar,
+) -> (Vec<DupGroup>, PipelineStats) {
     let mut stats = PipelineStats::default();
 
     // Stage 1: group by size.
@@ -94,10 +105,14 @@ pub fn find_duplicates(
 
     // Stage 2: partial hash in parallel.
     let candidates: Vec<FileEntry> = size_groups.into_iter().flat_map(|(_, v)| v).collect();
+    pb.set_length(candidates.len() as u64);
+    pb.set_position(0);
+    pb.set_message("comparing first and last 16 KiB");
     let partials: Vec<(FileEntry, io::Result<blake3::Hash>)> = candidates
         .into_par_iter()
         .map(|f| {
             let h = partial_hash(&f.path, f.size);
+            pb.inc(1);
             (f, h)
         })
         .collect();
@@ -126,10 +141,19 @@ pub fn find_duplicates(
         }
     }
     stats.fully_hashed = to_hash.len() as u64;
+    let bytes: u64 = to_hash.iter().map(|f| f.size).sum();
+    pb.set_length(bytes);
+    pb.set_position(0);
+    pb.set_message(format!(
+        "full BLAKE3 of {} files ({})",
+        to_hash.len(),
+        HumanBytes(bytes)
+    ));
     let fulls: Vec<(FileEntry, io::Result<blake3::Hash>)> = to_hash
         .into_par_iter()
         .map(|f| {
             let h = full_hash(&f.path);
+            pb.inc(f.size);
             (f, h)
         })
         .collect();
@@ -245,5 +269,23 @@ mod tests {
             ],
         };
         assert_eq!(g.wasted(), 20);
+    }
+
+    #[test]
+    fn progress_counts_hashed_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let big = vec![9u8; 100_000];
+        for name in ["x", "y"] {
+            fs::write(dir.path().join(name), &big).unwrap();
+        }
+        let entries = ["x", "y"]
+            .iter()
+            .map(|n| entry(&dir.path().join(n)))
+            .collect();
+        let pb = ProgressBar::hidden();
+        let (groups, _) = find_duplicates_with_progress(entries, &mut Vec::new(), &pb);
+        assert_eq!(groups.len(), 1);
+        assert_eq!(pb.length(), Some(200_000));
+        assert_eq!(pb.position(), 200_000);
     }
 }
